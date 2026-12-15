@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+storage
+**/*.nc
+**/node_modules
+**/*.exe
+**/*.test
+**/*.out
+**/*.log
+bin
+dist
+.idea
+.vscode

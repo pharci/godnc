@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GoDNC · Управляющие программы</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <strong>GoDNC</strong>
+    <nav class="sections" aria-label="Разделы">
+      <a href="#programs" id="programs-link">Программы</a>
+      <a href="#machines" id="machines-link">Станки</a>
+      <a href="#transfers" id="transfers-link">Журнал передач</a>
+    </nav>
+    <span id="connection" role="status">Подключение к серверу…</span>
+  </header>
+
+  <main>
+    <section id="transfers" hidden>
+      <div class="page-heading">
+        <h1>Журнал передач</h1>
+        <button type="button" id="refresh-log">Обновить</button>
+      </div>
+      <div class="log-tools">
+        <input type="search" id="log-search" placeholder="Программа, станок, путь или ID" aria-label="Поиск по журналу">
+        <select id="log-status" aria-label="Статус передачи">
+          <option value="">Все статусы</option>
+          <option value="success">Доставлено</option>
+          <option value="unchanged">Без изменений</option>
+          <option value="pending">В процессе</option>
+          <option value="failed">Ошибка</option>
+        </select>
+        <span id="log-count" role="status"></span>
+      </div>
+      <p class="error" id="log-error" role="alert" hidden></p>
+      <p id="log-message" class="empty-state" role="status"></p>
+      <div class="table-scroll" id="log-table" tabindex="0" role="region" aria-label="История передач" hidden>
+        <table>
+          <thead><tr>
+            <th>ID</th><th>Начало</th><th>Программа</th><th>Станок</th>
+            <th>Статус</th><th>Длительность</th><th>Подробности</th>
+          </tr></thead>
+          <tbody id="log-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="machines" hidden>
+      <div class="page-heading">
+        <h1>Станки</h1>
+        <div class="page-actions">
+          <button type="button" id="refresh-machines">Обновить</button>
+          <button type="button" id="new-machine">Добавить станок</button>
+        </div>
+      </div>
+      <p class="notice" id="machine-notice" role="status"></p>
+      <p class="error" id="machine-error" role="alert" hidden></p>
+      <p id="machine-message" role="status"></p>
+      <div id="machine-table" class="table-scroll" tabindex="0" role="region" aria-label="Список станков" hidden>
+        <table>
+          <thead><tr><th>ID</th><th>Название</th><th>Адрес</th><th>Порт</th><th>Связь с WinNC</th><th>Действия</th></tr></thead>
+          <tbody id="machine-list"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="programs">
+    <div class="page-heading">
+      <h1>Управляющие программы</h1>
+      <div class="page-actions">
+        <button type="button" id="refresh" disabled>Обновить</button>
+        <button type="button" id="new-program" disabled>Новая программа</button>
+      </div>
+    </div>
+    <p class="notice" id="notice" role="status"></p>
+    <p class="error" id="catalog-error" role="alert" hidden></p>
+
+    <div class="repository">
+      <aside class="catalog" aria-labelledby="catalog-title">
+        <h2 id="catalog-title">Каталог УП</h2>
+        <label class="visually-hidden" for="search">Поиск по коду, названию или ID</label>
+        <input id="search" type="search" placeholder="Код, название или ID" autocomplete="off" disabled>
+        <ul class="program-list" id="program-list"></ul>
+        <p class="empty-state" id="catalog-message" role="status"></p>
+      </aside>
+
+      <section class="details" aria-label="Карточка программы">
+        <div id="program-details" hidden>
+          <header class="program-heading">
+            <div>
+              <p class="designation" id="program-code"></p>
+              <h2 id="program-title"></h2>
+            </div>
+            <div class="program-actions">
+              <button type="button" id="new-version" disabled>Добавить версию</button>
+              <button type="button" id="rename-program" disabled>Изменить название</button>
+              <button type="button" id="delete-program" aria-describedby="delete-hint" disabled>Удалить</button>
+            </div>
+          </header>
+          <p class="empty-state" id="delete-hint" hidden>Удаление доступно для программ без версий.</p>
+
+          <div class="version-heading">
+            <h3 id="version-title">История версий</h3>
+            <span id="version-count"></span>
+          </div>
+          <p class="empty-state" id="versions-message" role="status"></p>
+          <p class="error" id="versions-error" role="alert" hidden></p>
+          <div class="table-scroll" id="version-table" tabindex="0" role="region" aria-labelledby="version-title" hidden>
+            <table aria-labelledby="version-title">
+              <thead>
+                <tr><th scope="col">Версия</th><th scope="col">Файл в хранилище</th><th scope="col">Статус</th><th scope="col">Действия</th></tr>
+              </thead>
+              <tbody id="version-list"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+    </section>
+  </main>
+
+  <dialog id="machine-dialog" aria-labelledby="machine-title">
+    <form id="machine-form">
+      <h2 id="machine-title">Новый станок</h2>
+      <label class="field">Название
+        <input id="machine-name" type="text" required autofocus placeholder="Фрезерный №1">
+      </label>
+      <label class="field">IP-адрес или имя хоста
+        <input id="machine-host" type="text" required placeholder="192.168.10.2" spellcheck="false">
+        <small>Если АксиОМА на этом ПК, а Delivery в Docker, укажите host.docker.internal.</small>
+      </label>
+      <label class="field">TCP-порт
+        <input id="machine-port" type="number" min="1" max="65535" required value="55555">
+      </label>
+      <p class="error" id="machine-form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-machine">Отмена</button>
+        <button type="submit" id="save-machine">Создать</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="upload-dialog" aria-labelledby="upload-title">
+    <form id="upload-form">
+      <h2 id="upload-title"></h2>
+      <p class="dialog-context" id="upload-context" hidden></p>
+      <div class="field" id="name-field">
+        <label for="program-name">Название программы</label>
+        <input id="program-name" type="text" maxlength="80" autocomplete="off">
+      </div>
+      <div class="field" id="code-field">
+        <label for="program-designation">Код программы</label>
+        <input id="program-designation" type="text" maxlength="32" placeholder="Например, КР.001.001" autocomplete="off" spellcheck="false" aria-describedby="code-hint file-preview">
+        <small id="code-hint">Код задаётся один раз, без .nc. Допустимы буквы, цифры, точки, дефисы и подчёркивания. Пустое поле задаёт код по ID.</small>
+        <strong id="file-preview"></strong>
+      </div>
+      <div class="field" id="file-field" hidden>
+        <label for="program-file">Файл УП</label>
+        <input id="program-file" type="file" accept=".nc" required aria-describedby="file-hint">
+        <small id="file-hint">Файл .nc до 1 МиБ</small>
+      </div>
+      <p class="error" id="upload-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-upload">Отмена</button>
+        <button type="submit" id="save-upload">Добавить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="code-dialog" aria-labelledby="code-title">
+    <h2 id="code-title">Код программы</h2>
+    <p class="dialog-context" id="code-context"></p>
+    <p class="error" id="code-error" role="alert" hidden></p>
+    <p class="empty-state" id="code-info" role="status"></p>
+    <div id="code-view" tabindex="0" role="region" aria-label="Содержимое файла" hidden>
+      <pre id="line-numbers" aria-hidden="true"></pre><pre id="code-text"></pre>
+    </div>
+    <form method="dialog" class="dialog-actions">
+      <button>Закрыть</button>
+    </form>
+  </dialog>
+
+  <dialog id="transfer-dialog" aria-labelledby="transfer-title">
+    <h2 id="transfer-title">Отправить на станки</h2>
+    <p class="dialog-context" id="transfer-context"></p>
+    <p class="error" id="transfer-error" role="alert" hidden></p>
+    <div class="target-bar">
+      <label><input id="all-targets" type="checkbox" disabled> Выбрать все</label>
+      <span id="target-count"></span>
+    </div>
+    <div id="targets" role="group" aria-label="Станки для отправки"></div>
+    <p id="transfer-summary" role="status"></p>
+    <div class="dialog-actions">
+      <button type="button" id="open-log" hidden>Открыть журнал</button>
+      <button type="button" id="close-transfer">Закрыть</button>
+      <button type="button" id="send-transfer" disabled>Отправить</button>
+    </div>
+  </dialog>
+
+  <dialog id="version-dialog" aria-labelledby="version-details-title">
+    <h2 id="version-details-title">Сведения о версии</h2>
+    <p class="empty-state" id="version-details-message" role="status"></p>
+    <p class="error" id="version-details-error" role="alert" hidden></p>
+    <dl id="version-fields" class="version-fields" hidden>
+      <dt>Программа</dt><dd id="detail-program"></dd>
+      <dt>ID версии</dt><dd id="detail-id"></dd>
+      <dt>Статус</dt><dd id="detail-status"></dd>
+      <dt>Файл в хранилище</dt><dd id="detail-file"></dd>
+    </dl>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit">Закрыть</button>
+    </form>
+  </dialog>
+</body>
+</html>

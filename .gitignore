@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+/storage/
+*.nc
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+*.log
+node_modules/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

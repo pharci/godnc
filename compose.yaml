@@ -1,0 +1,61 @@
+volumes:
+  postgres_data:
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  gateway:
+    build:
+      context: .
+      args:
+        SERVICE: gateway
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:5173:8080"
+    environment:
+      GATEWAY_ADDR: ${GATEWAY_ADDR}
+      PROGRAM_SERVICE_URL: ${PROGRAM_SERVICE_URL}
+      DELIVERY_SERVICE_URL: ${DELIVERY_SERVICE_URL}
+    depends_on:
+      - program
+      - delivery
+
+  program:
+    build:
+      context: .
+      args:
+        SERVICE: program
+    environment:
+      PROGRAM_ADDR: ${PROGRAM_ADDR}
+      DATABASE_URL: ${PROGRAM_DATABASE_URL}
+      STORAGE_PATH: /app/storage
+    volumes:
+      - ./storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  delivery:
+    build:
+      context: .
+      args:
+        SERVICE: delivery
+    environment:
+      DELIVERY_ADDR: ${DELIVERY_ADDR}
+      DATABASE_URL: ${DELIVERY_DATABASE_URL}
+      PROGRAM_SERVICE_URL: ${PROGRAM_SERVICE_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
